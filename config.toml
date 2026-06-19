@@ -1,0 +1,4 @@
+[llm]
+mode = "api"
+provider = "gemini"
+model = "gemini-flash-latest"
