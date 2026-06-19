@@ -15,8 +15,12 @@ class MemoryManager:
             # Ensure directory exists
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
             with sqlite3.connect(self.db_path) as conn:
-                conn.executescript(schema_sql)
-                conn.commit()
+                # Check if already initialized
+                cursor = conn.cursor()
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='preferences'")
+                if not cursor.fetchone():
+                    conn.executescript(schema_sql)
+                    conn.commit()
 
     @contextmanager
     def get_connection(self):

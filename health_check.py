@@ -48,28 +48,33 @@ def check_llm_config():
             config = tomllib.load(f)
             
         mode = config.get("llm", {}).get("mode")
+        provider = config.get("llm", {}).get("provider", "gemini")
         if not mode:
             print("[!] LLM mode not found in config.toml")
             sys.exit(1)
             
-        print(f"[\u2713] Configuration loaded. Mode: {mode}")
+        print(f"[\u2713] Configuration loaded. Mode: {mode}, Provider: {provider}")
         
         from dotenv import load_dotenv
         load_dotenv()
         
         if mode in ["api", "hybrid"]:
-            api_key = os.environ.get("OPENAI_API_KEY")
+            env_var = "OPENAI_API_KEY" if provider == "openai" else "GEMINI_API_KEY"
+            api_key = os.environ.get(env_var)
             if not api_key:
-                print("[!] OPENAI_API_KEY is missing in .env but required for API/Hybrid mode.")
+                print(f"[!] {env_var} is missing in .env but required for API/Hybrid mode with {provider}.")
                 sys.exit(1)
             
             # Simple API validation (check if openai client can be instantiated)
             from openai import OpenAI
             try:
-                client = OpenAI(api_key=api_key)
-                print("[\u2713] OpenAI API key is configured.")
+                if provider == "gemini":
+                    client = OpenAI(api_key=api_key, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+                else:
+                    client = OpenAI(api_key=api_key)
+                print(f"[\u2713] {provider.capitalize()} API key is configured.")
             except Exception as e:
-                print(f"[!] OpenAI API client error: {e}")
+                print(f"[!] API client error for {provider}: {e}")
                 sys.exit(1)
                 
         if mode in ["ollama", "hybrid"]:

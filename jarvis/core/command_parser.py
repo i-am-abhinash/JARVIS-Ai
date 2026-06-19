@@ -2,13 +2,12 @@ import re
 from typing import Callable, List, Dict
 
 class CommandParser:
-    def __init__(self, confirm_callback: Callable[[str], bool]):
-        self.confirm_callback = confirm_callback
-        
+    def __init__(self):
         self.patterns = {
             "open": re.compile(r"\b(?:open|launch|start)\b\s+(.+)", re.IGNORECASE),
             "search": re.compile(r"\b(?:search|find)\b\s+(.+)", re.IGNORECASE),
-            "delete": re.compile(r"\b(?:delete|remove|kill|close)\b\s+(.+)", re.IGNORECASE),
+            "delete": re.compile(r"\b(?:delete|remove|kill)\b\s+(.+)", re.IGNORECASE),
+            "close": re.compile(r"\b(?:close)\b\s+(.+)", re.IGNORECASE),
             "screenshot": re.compile(r"\b(?:screenshot|capture screen)\b", re.IGNORECASE)
         }
 
@@ -25,14 +24,11 @@ class CommandParser:
                 if match:
                     target = match.group(1).strip() if len(match.groups()) > 0 else ""
                     
+                    needs_confirmation = False
                     if action == "delete":
-                        confirmed = self.confirm_callback(f"Are you sure you want to {action} {target}?")
-                        if not confirmed:
-                            actions.append({"action": "cancelled", "target": target})
-                            part_matched = True
-                            break
+                        needs_confirmation = True
                             
-                    actions.append({"action": action, "target": target})
+                    actions.append({"action": action, "target": target, "needs_confirmation": needs_confirmation})
                     part_matched = True
                     break
             

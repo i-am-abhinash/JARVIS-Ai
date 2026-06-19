@@ -1,6 +1,9 @@
 import sys
 import traceback
 from datetime import datetime
+from jarvis.utils.logger import get_logger
+
+log = get_logger("crash_guard")
 from pathlib import Path
 from typing import Callable, Any
 
@@ -26,8 +29,8 @@ def crash_guard(func: Callable) -> Callable:
                 f.write(error_msg)
                 f.write(traceback.format_exc())
             
-            print(f"\n[!] A fatal error occurred: {str(e)}", file=sys.stderr)
-            print(f"[!] Full crash log saved to: {log_file}", file=sys.stderr)
+            log.error(f"A fatal error occurred: {str(e)}")
+            log.info(f"Full crash log saved to: {log_file}")
             sys.exit(1)
             
     return wrapper

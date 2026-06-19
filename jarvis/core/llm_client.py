@@ -12,18 +12,21 @@ class LLMClient:
         
         self.openai_client = None
         if self.mode in ["api", "hybrid"]:
+            import dotenv
+            dotenv.load_dotenv()
+            
             if self.provider == "gemini":
-                import dotenv
-                dotenv.load_dotenv()
                 api_key = os.environ.get("GEMINI_API_KEY")
                 if api_key:
                     self.openai_client = OpenAI(api_key=api_key, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+                else:
+                    raise ValueError("ConfigError: GEMINI_API_KEY not found in environment, but required for gemini provider in api mode.")
             else:
-                import dotenv
-                dotenv.load_dotenv()
                 api_key = os.environ.get("OPENAI_API_KEY")
                 if api_key:
                     self.openai_client = OpenAI(api_key=api_key)
+                else:
+                    raise ValueError("ConfigError: OPENAI_API_KEY not found in environment, but required for openai provider in api mode.")
 
     def chat(self, messages, system_prompt=None):
         msgs = []

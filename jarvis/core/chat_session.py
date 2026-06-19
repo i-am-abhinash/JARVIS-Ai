@@ -4,9 +4,9 @@ from jarvis.memory.preferences_repo import PreferencesRepo
 from jarvis.personality.style_profiler import StyleProfiler
 
 class ChatSession:
-    def __init__(self):
+    def __init__(self, mm=None):
         self.history = []
-        self.mm = MemoryManager()
+        self.mm = mm or MemoryManager()
         self.prefs = PreferencesRepo(self.mm)
         self.style_profiler = StyleProfiler(self.prefs)
         self.llm = LLMClient()
@@ -31,7 +31,7 @@ class ChatSession:
 
     def get_response(self) -> str:
         from jarvis.context.context_snapshot import get_context
-        ctx = get_context()
+        ctx = get_context(self.mm)
         
         ctx_prompt = f"\n\nCURRENT CONTEXT:\nTime: {ctx['time_of_day']}\n"
         if not ctx['privacy_mode']:

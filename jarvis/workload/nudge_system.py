@@ -7,9 +7,9 @@ from jarvis.workload.error_burst_detector import ErrorBurstDetector
 from datetime import datetime
 
 class NudgeSystem:
-    def __init__(self):
+    def __init__(self, mm: MemoryManager):
         self.config = load_config()
-        self.mm = MemoryManager()
+        self.mm = mm
         self.prefs = PreferencesRepo(self.mm)
         self.quiet_hours = self.config.get("behavior", {}).get("quiet_hours", [])
         

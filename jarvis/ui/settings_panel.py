@@ -4,11 +4,12 @@ from jarvis.memory.memory_manager import MemoryManager
 from jarvis.ui.startup_registry import StartupRegistry
 
 class SettingsPanel(QDialog):
-    def __init__(self):
+    def __init__(self, mm: MemoryManager, on_save_callback=None):
         super().__init__()
         self.setWindowTitle("Jarvis Settings")
-        self.mm = MemoryManager()
+        self.mm = mm
         self.prefs = PreferencesRepo(self.mm)
+        self.on_save_callback = on_save_callback
         
         layout = QVBoxLayout(self)
         
@@ -36,5 +37,8 @@ class SettingsPanel(QDialog):
             StartupRegistry.enable_startup()
         else:
             StartupRegistry.disable_startup()
+            
+        if self.on_save_callback:
+            self.on_save_callback()
             
         self.accept()

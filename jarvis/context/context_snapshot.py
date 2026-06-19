@@ -4,8 +4,7 @@ from jarvis.context.clipboard_watcher import get_clipboard_content
 from jarvis.memory.preferences_repo import PreferencesRepo
 from jarvis.memory.memory_manager import MemoryManager
 
-def get_context() -> dict:
-    mm = MemoryManager()
+def get_context(mm: MemoryManager) -> dict:
     prefs = PreferencesRepo(mm)
     privacy_mode = prefs.get("privacy_mode", "false").lower() == "true"
     

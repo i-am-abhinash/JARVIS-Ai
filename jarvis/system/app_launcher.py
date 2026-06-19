@@ -1,5 +1,6 @@
 import subprocess
-import os
+import shutil
+import difflib
 
 def launch_app(app_name: str) -> str:
     """Launches a common application on Windows."""
@@ -12,6 +13,12 @@ def launch_app(app_name: str) -> str:
     }
     
     cmd = app_map.get(app_name.lower(), app_name)
+    
+    executable = cmd.split()[0]
+    if executable != "start" and shutil.which(executable) is None:
+        matches = difflib.get_close_matches(app_name.lower(), app_map.keys())
+        suggestion = f" Did you mean '{matches[0]}'?" if matches else ""
+        return f"Failed to launch {app_name}. Executable '{executable}' not found in PATH.{suggestion}"
         
     try:
         subprocess.Popen(cmd, shell=True)

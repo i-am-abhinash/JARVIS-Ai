@@ -39,8 +39,16 @@ def main():
     selected_mode = mode_map[mode_choice]
     
     api_key = ""
+    provider = "gemini"
     if selected_mode in ["api", "hybrid"]:
-        api_key = input("\nEnter your OpenAI API Key (sk-...): ").strip()
+        print("\nChoose your API provider:")
+        print("1. Gemini (Default)")
+        print("2. OpenAI")
+        prov_choice = input("Enter 1 or 2 [default 1]: ").strip()
+        provider = "openai" if prov_choice == "2" else "gemini"
+        
+        prompt_str = "OpenAI API Key (sk-...)" if provider == "openai" else "Gemini API Key"
+        api_key = input(f"\nEnter your {prompt_str}: ").strip()
         if not api_key:
             print("[!] API key is required for this mode.")
             sys.exit(1)
@@ -56,7 +64,8 @@ def main():
     # Write .env
     env_content = ""
     if api_key:
-        env_content += f"OPENAI_API_KEY={api_key}\n"
+        env_var_name = "OPENAI_API_KEY" if provider == "openai" else "GEMINI_API_KEY"
+        env_content += f"{env_var_name}={api_key}\n"
     
     with open(".env", "w", encoding="utf-8") as f:
         f.write(env_content)
@@ -65,6 +74,8 @@ def main():
     # Write config.toml
     config_content = f"""[llm]
 mode = "{selected_mode}"
+provider = "{provider}"
+model = "gemini-flash-latest"
 """
     with open("config.toml", "w", encoding="utf-8") as f:
         f.write(config_content)

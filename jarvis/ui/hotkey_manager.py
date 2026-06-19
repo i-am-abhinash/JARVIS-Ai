@@ -1,5 +1,8 @@
 import keyboard
 from typing import Callable
+from jarvis.utils.logger import get_logger
+
+log = get_logger("hotkey_manager")
 
 class HotkeyManager:
     def __init__(self, callback: Callable):
@@ -13,7 +16,7 @@ class HotkeyManager:
             keyboard.add_hotkey(self.hotkey, self.callback)
             self.running = True
         except Exception as e:
-            print(f"[!] Failed to register global hotkey: {e}. Elevation may be required. Fallback to tray activation.")
+            log.warning(f"Failed to register global hotkey: {e}. Elevation may be required. Fallback to tray activation.")
             self.running = False
 
     def stop(self):
