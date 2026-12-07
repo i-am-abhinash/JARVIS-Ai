@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🤖 JARVIS-Ai
+# JARVIS AI
 
 ### Adaptive Personal Desktop AI Assistant
 
@@ -40,7 +40,32 @@ productivity assistance.
 
 ---
 
-## 🧠 What is JARVIS?
+## Contents
+
+- [What is JARVIS?](#what-is-jarvis)
+- [The Problem](#the-problem)
+- [Core Philosophy](#core-philosophy)
+- [Capabilities](#capabilities)
+- [Architecture](#architecture)
+- [Interaction Pipeline](#interaction-pipeline)
+- [Voice Architecture](#voice-architecture)
+- [Memory System](#memory-system)
+- [Proactive Intelligence](#proactive-intelligence)
+- [Desktop Interface](#desktop-interface)
+- [Event-Driven Architecture](#event-driven-architecture)
+- [Project Architecture](#project-architecture)
+- [Technology Stack](#technology-stack)
+- [Getting Started](#getting-started)
+- [Security & System Permissions](#security--system-permissions)
+- [Testing](#testing)
+- [Packaging](#packaging)
+- [Current Development Status](#current-development-status)
+- [Known Limitations](#known-limitations)
+- [Roadmap](#roadmap)
+- [Why JARVIS?](#why-jarvis)
+- [Author](#author)
+
+## What is JARVIS?
 
 **JARVIS-Ai** is an adaptive personal desktop AI assistant designed to
 interact with a user's computer, understand context, remember preferences,
@@ -67,7 +92,7 @@ should understand **what the user is doing**, not only what the user types.
 
 ---
 
-## 🎯 The Problem
+## The Problem
 
 Most AI assistants operate primarily as conversational interfaces.
 
@@ -112,7 +137,7 @@ User + Environment + History
 
 ---
 
-## 💡 Core Philosophy
+## Core Philosophy
 
 <div align="center">
 
@@ -145,14 +170,14 @@ JARVIS is built around several layers:
 
 ---
 
-# ✨ Capabilities
+## Capabilities
 
 <table>
 <tr>
 
 <td width="50%" valign="top">
 
-## 💬 Conversational AI
+### Conversational AI
 
 JARVIS provides a conversational interface backed by a local LLM integration
 layer.
@@ -164,7 +189,7 @@ communication.
 
 <td width="50%" valign="top">
 
-## 🧠 Persistent Memory
+### Persistent Memory
 
 JARVIS includes a memory layer for storing information and user preferences.
 
@@ -179,7 +204,7 @@ preferences repository.
 
 <td width="50%" valign="top">
 
-## 👁️ Context Awareness
+### Context Awareness
 
 The assistant can gather contextual information from the desktop environment,
 including active-window information.
@@ -190,7 +215,7 @@ This provides additional signals beyond the conversation itself.
 
 <td width="50%" valign="top">
 
-## 🎙️ Voice Interaction
+### Voice Interaction
 
 The voice subsystem includes:
 
@@ -208,7 +233,7 @@ The voice subsystem includes:
 
 <td width="50%" valign="top">
 
-## 📁 File Management
+### File Management
 
 JARVIS includes file-management capabilities covering:
 
@@ -223,7 +248,7 @@ JARVIS includes file-management capabilities covering:
 
 <td width="50%" valign="top">
 
-## 🌐 Web Actions
+### Web Actions
 
 The assistant includes web-action capabilities for:
 
@@ -241,7 +266,7 @@ sources rather than remaining limited to local conversation.
 
 <td width="50%" valign="top">
 
-## ⚙️ System Control
+### System Control
 
 System-level functionality includes:
 
@@ -256,7 +281,7 @@ automation components.
 
 <td width="50%" valign="top">
 
-## 🔎 Screen Analysis
+### Screen Analysis
 
 JARVIS includes basic screen-analysis functionality using OCR technologies
 such as `pytesseract`.
@@ -272,7 +297,7 @@ content.
 
 <td width="50%" valign="top">
 
-## 💡 Proactive Intelligence
+### Proactive Intelligence
 
 JARVIS can generate suggestions based on activity and workload signals.
 
@@ -289,7 +314,7 @@ The proactive layer includes:
 
 <td width="50%" valign="top">
 
-## 🎨 Adaptive Behaviour
+### Adaptive Behaviour
 
 The behavior layer includes:
 
@@ -309,7 +334,7 @@ The style profiler can account for factors such as tone and verbosity.
 
 ---
 
-# 🧠 Architecture
+## Architecture
 
 <div align="center">
 
@@ -388,7 +413,7 @@ The style profiler can account for factors such as tone and verbosity.
 
 ---
 
-# 🔄 Interaction Pipeline
+## Interaction Pipeline
 
 A typical interaction can move through multiple layers:
 
@@ -435,7 +460,7 @@ User Input
 
 ---
 
-# 🎙️ Voice Architecture
+## Voice Architecture
 
 The voice system is designed to operate locally.
 
@@ -469,7 +494,7 @@ global hotkeys, and integration with the main application.
 
 ---
 
-# 🧠 Memory System
+## Memory System
 
 JARVIS includes a persistent memory layer built around SQLite.
 
@@ -503,7 +528,7 @@ The memory architecture provides a foundation for:
 
 ---
 
-# 💡 Proactive Intelligence
+## Proactive Intelligence
 
 One of the distinguishing aspects of JARVIS is that it is not designed to
 wait for every interaction to be explicitly requested.
@@ -524,7 +549,7 @@ and uses an event bus to deliver suggestions.
 
 ---
 
-# 🖥️ Desktop Interface
+## Desktop Interface
 
 The application uses **PyQt6** for its desktop interface.
 
@@ -542,7 +567,7 @@ rather than behaving like a conventional single-window application.
 
 ---
 
-# ⚙️ Event-Driven Architecture
+## Event-Driven Architecture
 
 JARVIS uses an internal **EventBus** to connect different subsystems.
 
@@ -567,7 +592,7 @@ communicate without tightly coupling every subsystem together.
 
 ---
 
-# 🧩 Project Architecture
+## Project Architecture
 
 The project is organized into separate functional layers.
 
@@ -624,7 +649,7 @@ JARVIS-Ai/
 
 ---
 
-# 🛠️ Technology Stack
+## Technology Stack
 
 <table>
 <tr>
@@ -700,9 +725,9 @@ related components.
 
 ---
 
-# 🚀 Getting Started
+## Getting Started
 
-## Prerequisites
+### Prerequisites
 
 - Python 3.x
 - Windows is the primary tested platform
@@ -711,7 +736,7 @@ related components.
 
 ---
 
-## 1. Clone the repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/i-am-abhinash/JARVIS-Ai.git
@@ -720,7 +745,7 @@ cd JARVIS-Ai
 
 ---
 
-## 2. Install dependencies
+### 2. Install dependencies
 
 ```bash
 pip install -r requirements.txt
@@ -728,7 +753,7 @@ pip install -r requirements.txt
 
 ---
 
-## 3. Run first-time setup
+### 3. Run first-time setup
 
 ```bash
 python first_run.py
@@ -739,7 +764,7 @@ files.
 
 ---
 
-## 4. Run the health check
+### 4. Run the health check
 
 ```bash
 python health_check.py
@@ -750,7 +775,7 @@ starting the application.
 
 ---
 
-## 5. Start JARVIS
+### 5. Start JARVIS
 
 ```bash
 python main.py
@@ -761,7 +786,7 @@ workload, voice, UI, event bus, and other core components.
 
 ---
 
-# 🔐 Security & System Permissions
+## Security & System Permissions
 
 JARVIS interacts directly with the desktop environment.
 
@@ -787,7 +812,7 @@ automation capabilities before using it on a production machine.
 
 ---
 
-# 🧪 Testing
+## Testing
 
 The project includes an automated testing suite based on **pytest**.
 
@@ -803,7 +828,7 @@ pytest
 
 ---
 
-# 📦 Packaging
+## Packaging
 
 The project includes a PyInstaller specification for distributing JARVIS as a
 desktop application.
@@ -813,11 +838,11 @@ includes a dedicated PyInstaller specification.
 
 ---
 
-# 🚧 Current Development Status
+## Current Development Status
 
 <div align="center">
 
-### 🟢 Core Architecture Implemented
+### Core Architecture Implemented
 
 </div>
 
@@ -837,7 +862,7 @@ known areas that still require improvement.
 
 ---
 
-# ⚠️ Known Limitations
+## Known Limitations
 
 Current documented limitations include:
 
@@ -851,35 +876,35 @@ the project status.
 
 ---
 
-# 🔮 Roadmap
+## Roadmap
 
-### 🧠 Intelligence
+### Intelligence
 
 - [ ] More advanced contextual reasoning
 - [ ] Improved intent understanding
 - [ ] Better long-term memory retrieval
 - [ ] Richer context fusion
 
-### 🖥️ Desktop Automation
+### Desktop Automation
 
 - [ ] Interactive process disambiguation
 - [ ] More robust application control
 - [ ] Expanded automation workflows
 
-### 🎙️ Voice
+### Voice
 
 - [ ] Improved speech recognition reliability
 - [ ] Better voice activity detection
 - [ ] Expanded voice commands
 - [ ] More natural conversational interaction
 
-### 💡 Proactive Assistance
+### Proactive Assistance
 
 - [ ] More sophisticated workload modelling
 - [ ] Context-aware recommendation ranking
 - [ ] Improved suggestion explainability
 
-### 🧪 Engineering
+### Engineering
 
 - [ ] Increase test coverage
 - [ ] Expand UI test suite
@@ -888,7 +913,7 @@ the project status.
 
 ---
 
-# 🧠 Why JARVIS?
+## Why JARVIS?
 
 Most personal AI projects stop at:
 
@@ -926,7 +951,7 @@ adapt** rather than simply generate text.
 
 ---
 
-# 👨‍💻 Author
+## Author
 
 <div align="center">
 
@@ -950,7 +975,7 @@ adapt** rather than simply generate text.
 
 <div align="center">
 
-### 🤖 JARVIS-Ai
+### JARVIS-Ai
 
 **Remember. Understand. Act. Adapt.**
 
