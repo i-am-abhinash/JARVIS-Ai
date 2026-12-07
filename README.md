@@ -1,6 +1,15 @@
+# JARVIS AI
+
+<p align="center">
+  <img src="./docs/readme-hero.svg" width="100%" alt="JARVIS AI — Adaptive personal desktop AI assistant" />
+</p>
+
+<p align="center">
+  <a href="#what-is-jarvis">What is JARVIS?</a> &nbsp;·&nbsp; <a href="#capabilities">Capabilities</a> &nbsp;·&nbsp; <a href="#architecture">Architecture</a> &nbsp;·&nbsp; <a href="#voice-architecture">Voice Architecture</a> &nbsp;·&nbsp; <a href="#event-driven-architecture">Event-Driven Architecture</a> &nbsp;·&nbsp; <a href="#project-architecture">Project Architecture</a>
+</p>
+
 <div align="center">
 
-# JARVIS AI
 
 ### Adaptive Personal Desktop AI Assistant
 
