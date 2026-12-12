@@ -70,7 +70,10 @@ class EvaluationTests(unittest.TestCase):
         for i in range(3):
             self.ev.record('local',str(i),'response','answered','a' if i<2 else 'b')
         self.assertEqual(self.ev.report('local',limit=1).response_availability.total,1)
-        self.assertEqual(self.ev.report('local',version='a').response_availability.total,2)
+        self.ev.feedback('local','0',accepted=True)
+        self.ev.feedback('local','2',accepted=False)
+        self.assertIsNone(self.ev.report('local',version='a').response_availability.rate)
+        self.assertEqual(self.ev.report('local',version='a').feedback_acceptance.rate,1)
 
     def test_recurring_errors_recommendation(self):
         for i in range(3):
@@ -133,3 +136,22 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(core.handle('hello').status,'answered')
         with self.assertRaises(ValueError):
             core.evaluate_performance()
+
+    def test_low_execution_verification_recommendation(self):
+        for i in range(3):
+            self.ev.record('local',str(i),'execution','failed')
+        self.assertIn('Inspect tool preconditions',self.ev.report('local').recommendations[0])
+
+    def test_core_telemetry_failure_does_not_repeat_side_effect(self):
+        calls=[]
+        from jarvis.core.adaptive_execution import Tool
+        tool=Tool('count',0,lambda a: True,lambda a: calls.append(1) or 'ok',lambda a,o: o=='ok')
+        core=AdaptiveCore(self.store,execution=ExecutionEngine((tool,)),evaluation=self.ev,scope='local')
+        plan=Plan('p','count',(Step('a','count'),))
+        review=core.prepare_execution(plan,(Action('a','count'),))
+        def broken(*args):
+            raise OSError('disk unavailable')
+        self.ev.record=broken
+        self.assertEqual(core.execute_review(review,approved=True).status,'verified')
+        self.assertEqual(calls,[1])
+        self.assertEqual(core.evaluation_errors,1)
