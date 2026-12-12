@@ -8,7 +8,7 @@ from .adaptive_core import ModelReply, ModelRequest
 
 class ExperimentalCodingModel:
     def __init__(self, python_executable, entrypoint, version, timeout=60):
-        self.python = Path(python_executable).resolve(strict=True)
+        self.python = Path(python_executable).expanduser().absolute()
         self.script = Path(entrypoint).resolve(strict=True)
         if not self.python.is_file() or not self.script.is_file():
             raise ValueError('Expected local Python executable and trusted model script')
