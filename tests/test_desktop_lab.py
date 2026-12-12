@@ -44,3 +44,9 @@ class DesktopLabTests(unittest.TestCase):
         self.window.report()
         self.assertIn('response_availability',self.window.output.toPlainText())
         self.assertEqual(self.rt.recall('sorting')[0].value,'array')
+
+    def test_health_and_unresolved_display(self):
+        self.window.health()
+        self.assertIn('"database_ok": true',self.window.output.toPlainText())
+        self.window.unresolved()
+        self.assertIn('No unresolved execution records.',self.window.output.toPlainText())
