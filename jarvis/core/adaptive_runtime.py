@@ -58,11 +58,16 @@ class AdaptiveRuntime:
             self.slot.install(profile,backend)
             self.core.model=self.slot
 
-    def configure_readiness(self, probes, *, max_seconds=30.0):
+    def configure_readiness(self, probes, *, max_seconds=30.0, require_behaviour=False):
         with self._lock:
             if self._test_only:
                 raise PermissionError('Production activation disabled in test mode')
-            self._readiness=ModelReadiness(self.slot,probes,max_seconds=max_seconds)
+            if type(require_behaviour) is not bool:
+                raise ValueError('Expected boolean')
+            required={'conversation','context','memory'}
+            if require_behaviour:
+                required.add('behaviour')
+            self._readiness=ModelReadiness(self.slot,probes,max_seconds=max_seconds,required=frozenset(required))
 
     def assess_model(self,profile,backend):
         with self._lock:
