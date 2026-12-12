@@ -96,7 +96,9 @@ class AdaptiveEvaluation:
         errors=response.count('model_error')
         unavailable=response.count('model_unavailable')
         clarification=response.count('clarification_required')
-        availability=Metric(len(response)-clarification,response.count('answered'))
+        # Failures have no reliably attributed model version; never report a
+        # misleading 100% availability from a version-filtered success cohort.
+        availability=Metric(0,0) if version is not None else Metric(len(response)-clarification,response.count('answered'))
         feedback=Metric(len(ratings),sum(ratings))
         verified=Metric(len(execution),execution.count('verified'))
         advice=[]
