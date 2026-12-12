@@ -1,0 +1,128 @@
+"""Unified local adaptive runtime. Normal mode has no experimental backend.
+
+One trusted host and one local user per data directory. No legacy migration.
+"""
+from pathlib import Path
+from threading import RLock
+from .adaptive_core import AdaptiveCore, ExperienceStore
+from .adaptive_context import ContextSession
+from .adaptive_memory import AdaptiveMemory
+from .adaptive_learning import AdaptiveLearning
+from .adaptive_evaluation import AdaptiveEvaluation
+from .adaptive_execution import ExecutionEngine, Action
+from .adaptive_planning import Plan, Step
+from .adaptive_tools import text_stats_tool, create_note_tool
+from .model_contract import ModelSlot, ModelProfile
+from .model_readiness import ModelReadiness
+from uuid import uuid4
+
+
+class AdaptiveRuntime:
+    def __init__(self, root, *, test_only=False, allow_notes=False):
+        if type(test_only) is not bool or type(allow_notes) is not bool:
+            raise ValueError('Explicit boolean runtime settings required')
+        # Test and normal data are always separated, even with the same base.
+        self.root = Path(root) / ('test' if test_only else 'normal')
+        self.root.mkdir(parents=True,exist_ok=True)
+        self._test_only=test_only
+        self._lock=RLock()
+        path=self.root/'adaptive.db'
+        self.store=ExperienceStore(path)
+        self.memory=AdaptiveMemory(path)
+        self.learning=AdaptiveLearning(path)
+        self.evaluation=AdaptiveEvaluation(path)
+        self.context=ContextSession()
+        self.slot=ModelSlot(allow_experimental=test_only)
+        self.workspace=self.root/'notes'
+        tools=[text_stats_tool()]
+        if allow_notes:
+            self.workspace.mkdir(exist_ok=True)
+            tools.append(create_note_tool(self.workspace))
+        self.execution=ExecutionEngine(tuple(tools),max_risk=1 if allow_notes else 0)
+        self.core=AdaptiveCore(self.store,self.slot,scope='local',memory=self.memory,
+                               learning=self.learning,evaluation=self.evaluation,
+                               context=self.context,execution=self.execution)
+        self._readiness=None
+
+    def install_test_model(self, profile: ModelProfile, backend):
+        with self._lock:
+            if not self._test_only or not isinstance(profile,ModelProfile) or not profile.experimental:
+                raise PermissionError('Experimental installation requires isolated test mode')
+            self.slot.install(profile,backend)
+
+    def configure_readiness(self, probes, *, max_seconds=30.0):
+        with self._lock:
+            if self._test_only:
+                raise PermissionError('Production activation disabled in test mode')
+            self._readiness=ModelReadiness(self.slot,probes,max_seconds=max_seconds)
+
+    def assess_model(self,profile,backend):
+        with self._lock:
+            if self._readiness is None:
+                raise RuntimeError('Configure readiness probes first')
+            return self._readiness.assess(profile,backend)
+
+    def activate_model(self,report,*,approved):
+        with self._lock:
+            if self._readiness is None:
+                raise RuntimeError('Configure readiness probes first')
+            return self._readiness.activate(report,approved=approved)
+
+    def ask(self,text):
+        with self._lock:
+            return self.core.handle(text)
+
+    def clear_session(self):
+        with self._lock:
+            self.context.clear()
+
+    def remember(self,key,value,*,consent=False,ttl_seconds=None):
+        with self._lock:
+            self.memory.remember('local',key,value,consent=consent,ttl_seconds=ttl_seconds)
+
+    def recall(self,query):
+        with self._lock:
+            return self.memory.recall('local',query)
+
+    def forget(self,key):
+        with self._lock:
+            return self.memory.forget('local',key)
+
+    def set_preference(self,name,value):
+        with self._lock:
+            self.store.set_preference(name,value)
+
+    def feedback(self,turn_id,*,accepted):
+        with self._lock:
+            self.core.record_feedback(turn_id,accepted)
+
+    def observe_style(self,event_id,name,value,*,accepted,confirmed=False):
+        with self._lock:
+            return self.learning.observe('local',event_id,name,value,accepted=accepted,confirmed=confirmed)
+
+    def propose_style(self,name):
+        with self._lock:
+            return self.learning.propose('local',name)
+
+    def apply_style(self,proposal,*,approved):
+        with self._lock:
+            if proposal.scope!='local':
+                raise PermissionError('Invalid runtime scope')
+            return self.learning.apply(proposal,approved=approved)
+
+    def report(self):
+        with self._lock:
+            return self.core.evaluate_performance()
+
+    def prepare_task(self,tool,args):
+        """Host-selected bounded tools, never parsed from model output."""
+        with self._lock:
+            if tool not in ('text_stats','create_note'):
+                raise ValueError('Unsupported task')
+            plan=Plan(uuid4().hex,'Explicit local task',(Step('task',tool),))
+            decision=self.core.decide((plan,))
+            return self.core.prepare_execution(decision.plan,(Action('task',tool,tuple(args)),))
+
+    def execute(self,review,*,approved):
+        with self._lock:
+            return self.core.execute_review(review,approved=approved)
