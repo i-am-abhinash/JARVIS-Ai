@@ -217,12 +217,12 @@ class AdaptiveCore:
                 if behaviour is not None:
                     # Recent consented evidence supersedes old learned defaults,
                     # explicit persistent settings supersede inferred preferences.
-                    preferences.update(behaviour.style)
+                    preferences.update((k,v) for k,v in behaviour.style if k in ('verbosity','tone'))
                     preferences.update(self.store.preferences())
                     if behaviour.situation == 'in a hurry':
                         preferences['verbosity'] = 'concise'
                     cue = style_cue(text)
-                    if cue:
+                    if cue and cue[0] in ('verbosity','tone'):
                         preferences[cue[0]] = cue[1]
                 reply = self.model.respond(ModelRequest(text, tuple(sorted(preferences.items())),
                                                         memories, snapshot, behaviour))
