@@ -8,6 +8,7 @@ from .adaptive_core import AdaptiveCore, ExperienceStore
 from .adaptive_context import ContextSession
 from .adaptive_memory import AdaptiveMemory
 from .adaptive_learning import AdaptiveLearning
+from .adaptive_behaviour import BehaviourEngine
 from .adaptive_evaluation import AdaptiveEvaluation
 from .adaptive_execution import ExecutionEngine, Action, Review, ExecutionResult
 from .adaptive_stability import RuntimeJournal, Health, database_ok, backup_database
@@ -34,6 +35,7 @@ class AdaptiveRuntime:
         self.store=ExperienceStore(path)
         self.memory=AdaptiveMemory(path)
         self.learning=AdaptiveLearning(path)
+        self.behaviour=BehaviourEngine(path)
         self.evaluation=AdaptiveEvaluation(path)
         self.context=ContextSession()
         self.slot=ModelSlot(allow_experimental=test_only)
@@ -45,7 +47,7 @@ class AdaptiveRuntime:
         self.execution=ExecutionEngine(tuple(tools),max_risk=1 if allow_notes else 0)
         self.core=AdaptiveCore(self.store,None,scope='local',memory=self.memory,
                                learning=self.learning,evaluation=self.evaluation,
-                               context=self.context,execution=self.execution)
+                               context=self.context,execution=self.execution,behaviour=self.behaviour)
         self._readiness=None
         self.journal=RuntimeJournal(path)
 
@@ -84,6 +86,32 @@ class AdaptiveRuntime:
     def clear_session(self):
         with self._lock:
             self.context.clear()
+            self.behaviour.clear_session()
+
+    def configure_behaviour(self,enabled,*,consent=False):
+        with self._lock:
+            self.behaviour.configure(enabled,consent=consent)
+
+    def behaviour_profile(self):
+        with self._lock:
+            return self.behaviour.snapshot()
+
+    def set_situation(self,situation):
+        with self._lock:
+            self.behaviour.set_situation(situation)
+
+    def correct_style(self,turn_id,name,value,*,confirmed=False):
+        """Style-specific feedback, distinct from generic answer acceptance."""
+        with self._lock:
+            if not self.behaviour.enabled or confirmed is not True:
+                raise PermissionError('Behaviour opt-in and explicit correction required')
+            from contextlib import closing
+            import sqlite3
+            with closing(sqlite3.connect(self._db_path)) as db:
+                row=db.execute("SELECT 1 FROM adaptive_turns WHERE id=? AND status='answered'",(turn_id,)).fetchone()
+            if row is None:
+                raise ValueError('Correction requires an answered turn')
+            self.behaviour.observe_style(name,value,confirmed=True,event_id=turn_id)
 
     def remember(self,key,value,*,consent=False,ttl_seconds=None):
         with self._lock:
