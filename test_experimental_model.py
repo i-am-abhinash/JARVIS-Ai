@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 from jarvis.core.adaptive_core import AdaptiveCore, ExperienceStore
+from jarvis.core.adaptive_context import ContextSession
 from jarvis.core.experimental_model import ExperimentalCodingModel
 
 
@@ -26,7 +27,7 @@ def main():
     # Ephemeral storage by design; no live assistant history or preferences touched.
     with tempfile.TemporaryDirectory() as tmp:
         store = ExperienceStore(Path(tmp) / 'test.db')
-        turn = AdaptiveCore(store, model).handle(json.dumps(dict(data, language=args.language)))
+        turn = AdaptiveCore(store, model, context=ContextSession()).handle(json.dumps(dict(data, language=args.language)))
         print(json.dumps({'test_only': True, 'status': turn.status, 'model_version': turn.model_version, 'output': turn.text}, indent=2, ensure_ascii=True))
         if turn.status != 'answered':
             return 1
