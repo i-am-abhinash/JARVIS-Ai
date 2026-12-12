@@ -54,7 +54,7 @@ class ContextSession:
 
         # Deliberately limited English rules. Never turn a label into an action.
         normalized = raw.casefold()
-        if re.fullmatch(r'(?:continue|go on|next|tell me more|explain more|continue that)[.!?]?', normalized):
+        if re.fullmatch(r'(?:continue|go on|next|tell me more|explain more|continue that|explain that again|explain it again|can you elaborate|give me an example|give an example|show me an example)[.!?]?', normalized):
             return ContextSnapshot('follow_up', previous, previous, previous is None)
         if re.match(r'^(?:please\s+)?(?:open|launch|close|delete|remove|run|execute|send|install)\b', normalized):
             return ContextSnapshot('action_request', None, previous, True)
