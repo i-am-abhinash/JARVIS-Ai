@@ -1,5 +1,5 @@
 """Model-independent, local-first cognitive core (experimental v0.1)."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
@@ -224,6 +224,10 @@ class AdaptiveCore:
                     cue = style_cue(text)
                     if cue and cue[0] in ('verbosity','tone'):
                         preferences[cue[0]] = cue[1]
+                    # Keep the optional rich profile consistent with effective settings.
+                    profile_style = dict(behaviour.style)
+                    profile_style.update(preferences)
+                    behaviour = replace(behaviour, style=tuple(sorted(profile_style.items())))
                 reply = self.model.respond(ModelRequest(text, tuple(sorted(preferences.items())),
                                                         memories, snapshot, behaviour))
                 if (not isinstance(reply, ModelReply)
