@@ -7,6 +7,7 @@ import sqlite3
 from contextlib import closing
 from .adaptive_memory import AdaptiveMemory, Memory
 from .adaptive_context import ContextSession, ContextSnapshot
+from .adaptive_planning import Plan, Decision, choose
 
 
 @dataclass(frozen=True)
@@ -114,6 +115,11 @@ class AdaptiveCore:
         self.memory = memory
         self.scope = scope
         self.context = context
+
+    def decide(self, proposals: tuple[Plan, ...], *, max_risk=0,
+               max_effort=3200) -> Decision | None:
+        """Evaluate explicit proposals independently of the installed model."""
+        return choose(proposals, max_risk=max_risk, max_effort=max_effort)
 
     def handle(self, text: str) -> Turn:
         if not isinstance(text, str) or not text.strip():
