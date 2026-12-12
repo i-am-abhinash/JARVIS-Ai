@@ -64,6 +64,7 @@ class AdaptiveLab(QWidget):
                 self.buttons.append(button)
             layout.addLayout(row)
         self.show_output('Ready. Model: '+(runtime.slot.profile.version if runtime.slot.profile else 'not installed'))
+        self.safe(self.show_suggestions)
 
     def show_output(self,text):
         self.output.appendPlainText(text)
@@ -189,8 +190,10 @@ class AdaptiveLab(QWidget):
             return
         value,ok=QInputDialog.getItem(self,'Style feedback','Preferred style',list(OPTIONS[name]),0,False)
         if ok:
-            self.safe(lambda:self.runtime.correct_style(self.last_turn.id,name,value,confirmed=True))
-            self.show_output('Style-specific feedback recorded if valid.')
+            def record():
+                self.runtime.correct_style(self.last_turn.id,name,value,confirmed=True)
+                self.show_output('Style-specific feedback recorded.')
+            self.safe(record)
 
     def situation(self):
         value,ok=QInputDialog.getItem(self,'Situation','Current situation (session only)',list(SITUATIONS),0,False)
