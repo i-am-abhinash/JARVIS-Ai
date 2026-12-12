@@ -171,3 +171,22 @@ class ExecutionTests(unittest.TestCase):
             core = AdaptiveCore(ExperienceStore(Path(tmp)/'db'),Backend(),execution=self.engine)
             self.assertEqual(core.handle('hello').status,'answered')
             self.assertEqual(self.calls,[])
+
+    def test_model_swap_preserves_review_and_policy(self):
+        from jarvis.core.adaptive_core import AdaptiveCore, ExperienceStore, ModelReply
+        from jarvis.core.model_contract import ModelSlot, ModelProfile
+        class Backend:
+            def __init__(self, version):
+                self.version = version
+            def respond(self, request):
+                return ModelReply('candidate',self.version)
+        with tempfile.TemporaryDirectory() as tmp:
+            slot = ModelSlot()
+            slot.install(ModelProfile('old',frozenset({'conversation'}),experimental=False),Backend('old'))
+            core = AdaptiveCore(ExperienceStore(Path(tmp)/'db'),slot,execution=self.engine)
+            review = core.prepare_execution(self.plan,self.actions)
+            slot.install(ModelProfile('new',frozenset({'conversation'}),experimental=False),Backend('new'))
+            self.assertEqual(core.handle('hello').model_version,'new')
+            self.assertEqual(self.calls,[])
+            self.assertEqual(core.execute_review(review,approved=True).status,'verified')
+            self.assertEqual(self.calls,['first','second'])
