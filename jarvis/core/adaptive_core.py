@@ -5,12 +5,14 @@ from typing import Protocol
 from uuid import uuid4
 import sqlite3
 from contextlib import closing
+from .adaptive_memory import AdaptiveMemory, Memory
 
 
 @dataclass(frozen=True)
 class ModelRequest:
     text: str
     preferences: tuple[tuple[str, str], ...]
+    memories: tuple[Memory, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -98,9 +100,16 @@ class ExperienceStore:
 class AdaptiveCore:
     """Pure conversation orchestration: never executes model-generated actions."""
 
-    def __init__(self, store: ExperienceStore, model: IntelligenceModel | None = None):
+    def __init__(self, store: ExperienceStore, model: IntelligenceModel | None = None,
+                 *, memory: AdaptiveMemory | None = None, scope: str | None = None):
+        if memory is not None:
+            memory._scope(scope)
+        elif scope is not None:
+            raise ValueError("Scope requires memory")
         self.store = store
         self.model = model
+        self.memory = memory
+        self.scope = scope
 
     def handle(self, text: str) -> Turn:
         if not isinstance(text, str) or not text.strip():
@@ -111,7 +120,8 @@ class AdaptiveCore:
                         "No intelligence model is connected.")
         else:
             try:
-                reply = self.model.respond(ModelRequest(text, self.store.preferences()))
+                memories = self.memory.recall(self.scope, text) if self.memory is not None else ()
+                reply = self.model.respond(ModelRequest(text, self.store.preferences(), memories))
                 if (not isinstance(reply, ModelReply)
                         or not isinstance(reply.text, str) or not reply.text.strip()
                         or not isinstance(reply.model_version, str)
