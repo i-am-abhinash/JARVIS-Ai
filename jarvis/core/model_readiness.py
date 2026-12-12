@@ -10,7 +10,7 @@ from typing import Callable
 from threading import RLock
 from uuid import uuid4
 from .adaptive_core import ModelRequest, ModelReply
-from .model_contract import ModelProfile, ModelSlot
+from .model_contract import ModelProfile, ModelSlot, CAPABILITIES
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,7 @@ class ModelReadiness:
                 raise ValueError('Invalid or duplicate probe')
             ids.add(probe.id)
         if (not isinstance(required,frozenset) or not required
-                or not required<=frozenset({'conversation','context','memory','structured_coding'})):
+                or not required<=CAPABILITIES):
             raise ValueError('Invalid required capabilities')
         if type(max_seconds) not in (int,float) or not isfinite(max_seconds) or max_seconds<=0:
             raise ValueError('Invalid latency limit')
@@ -101,6 +101,8 @@ class ModelReadiness:
                     exercised.add('context')
                 if req.memories:
                     exercised.add('memory')
+                if req.behaviour is not None:
+                    exercised.add('behaviour')
             eligible=(not profile.experimental and self._required<=profile.capabilities
                       and self._required<=exercised
                       and all(r.status=='passed' for r in results))
