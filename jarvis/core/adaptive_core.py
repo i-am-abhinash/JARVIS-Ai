@@ -6,6 +6,7 @@ from uuid import uuid4
 import sqlite3
 from contextlib import closing
 from .adaptive_memory import AdaptiveMemory, Memory
+from .adaptive_context import ContextSession, ContextSnapshot
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,7 @@ class ModelRequest:
     text: str
     preferences: tuple[tuple[str, str], ...]
     memories: tuple[Memory, ...] = ()
+    context: ContextSnapshot | None = None
 
 
 @dataclass(frozen=True)
@@ -101,7 +103,8 @@ class AdaptiveCore:
     """Pure conversation orchestration: never executes model-generated actions."""
 
     def __init__(self, store: ExperienceStore, model: IntelligenceModel | None = None,
-                 *, memory: AdaptiveMemory | None = None, scope: str | None = None):
+                 *, memory: AdaptiveMemory | None = None, scope: str | None = None,
+                 context: ContextSession | None = None):
         if memory is not None:
             memory._scope(scope)
         elif scope is not None:
@@ -110,18 +113,25 @@ class AdaptiveCore:
         self.model = model
         self.memory = memory
         self.scope = scope
+        self.context = context
 
     def handle(self, text: str) -> Turn:
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Input must contain text")
         turn_id = uuid4().hex
-        if self.model is None:
+        snapshot = self.context.analyze(text) if self.context is not None else None
+        if snapshot is not None and snapshot.needs_clarification:
+            message = ("Desktop actions are not enabled in this core." if snapshot.intent == "action_request"
+                       else "Please clarify your request or specify a topic.")
+            turn = Turn(turn_id, "clarification_required", message)
+        elif self.model is None:
             turn = Turn(turn_id, "model_unavailable",
                         "No intelligence model is connected.")
         else:
             try:
-                memories = self.memory.recall(self.scope, text) if self.memory is not None else ()
-                reply = self.model.respond(ModelRequest(text, self.store.preferences(), memories))
+                query = (text + " " + snapshot.retrieval_query)[:8192] if snapshot is not None else text
+                memories = self.memory.recall(self.scope, query) if self.memory is not None else ()
+                reply = self.model.respond(ModelRequest(text, self.store.preferences(), memories, snapshot))
                 if (not isinstance(reply, ModelReply)
                         or not isinstance(reply.text, str) or not reply.text.strip()
                         or not isinstance(reply.model_version, str)
@@ -131,4 +141,6 @@ class AdaptiveCore:
             except Exception:
                 turn = Turn(turn_id, "model_error", "The intelligence model failed.")
         self.store.record(turn)
+        if self.context is not None and snapshot is not None and turn.status == "answered":
+            self.context.observe(snapshot)
         return turn
