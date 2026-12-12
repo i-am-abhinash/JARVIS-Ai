@@ -11,6 +11,8 @@ from uuid import uuid4
 OPTIONS = {
     'verbosity': ('concise','detailed'),
     'tone': ('formal','casual'),
+    'explanation': ('examples','concepts','steps'),
+    'interaction': ('direct','collaborative'),
 }
 ACTIVITIES = ('coding','study','writing','planning','other')
 CUES = (
@@ -18,6 +20,11 @@ CUES = (
     (r'(?:please )?(?:explain in detail|give me a detailed answer|be more detailed)[.!]?', 'verbosity','detailed'),
     (r'(?:please )?(?:be formal|use a formal tone)[.!]?', 'tone','formal'),
     (r'(?:please )?(?:be casual|use a casual tone)[.!]?', 'tone','casual'),
+    (r'(?:please )?(?:use examples|give examples|teach with examples)[.!]?', 'explanation','examples'),
+    (r'(?:please )?(?:focus on concepts|explain the concepts)[.!]?', 'explanation','concepts'),
+    (r'(?:please )?(?:go step by step|explain step by step)[.!]?', 'explanation','steps'),
+    (r'(?:please )?(?:give me the answer directly|be direct)[.!]?', 'interaction','direct'),
+    (r'(?:please )?(?:guide me through it|work through it with me)[.!]?', 'interaction','collaborative'),
 )
 EMOTIONS = ('happy','excited','sad','frustrated','stressed','tired','worried','overwhelmed')
 SITUATIONS = ('normal','in a hurry','studying','working','relaxing')
@@ -95,7 +102,6 @@ class BehaviourEngine:
         self.clock=clock
         self.history=deque(maxlen=6)
         self.situation='normal'
-        self.emotion=None
         with closing(sqlite3.connect(self.path)) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS behaviour_settings (
@@ -219,13 +225,14 @@ class BehaviourEngine:
         if not self.enabled:
             return None
         current=emotion_cue(text)
-        if current is not None:
-            self.emotion=current
         normalized=_normalized(text)
         if normalized in ("i'm in a hurry","i am in a hurry","i'm in a hurry.","i am in a hurry."):
             self.situation='in a hurry'
         if normalized in ('no rush','no rush.'):
             self.situation='normal'
+        for situation in ('studying','working','relaxing'):
+            if normalized in ("i'm "+situation,"i am "+situation,"i'm "+situation+".","i am "+situation+"."):
+                self.situation=situation
         style=dict(self.styles())
         if self.situation=='in a hurry':
             style['verbosity']='concise'
@@ -238,6 +245,12 @@ class BehaviourEngine:
             hint+=' Acknowledge the current self-reported emotion without diagnosis.'
         if self.situation=='in a hurry':
             hint+=' Prioritize essential information.'
+        elif self.situation=='studying':
+            hint+=' Prioritize understandable explanations and offer practice when appropriate.'
+        elif self.situation=='working':
+            hint+=' Prioritize the current task and actionable information.'
+        elif self.situation=='relaxing':
+            hint+=' Keep interaction low-pressure.'
         return BehaviourContext(tuple(self.history),current,self.situation,
                                 tuple(sorted(style.items())),habits,suggestions,hint)
 
