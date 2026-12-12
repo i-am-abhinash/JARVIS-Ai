@@ -50,3 +50,12 @@ class DesktopLabTests(unittest.TestCase):
         self.assertIn('"database_ok": true',self.window.output.toPlainText())
         self.window.unresolved()
         self.assertIn('No unresolved execution records.',self.window.output.toPlainText())
+
+    def test_behaviour_profile_controls(self):
+        self.window.behaviour_profile()
+        self.assertIn('Behaviour learning is disabled.',self.window.output.toPlainText())
+        self.rt.configure_behaviour(True,consent=True)
+        self.rt.set_situation('studying')
+        self.window.behaviour_profile()
+        self.assertIn('"situation": "studying"',self.window.output.toPlainText())
+        self.assertIn('Correct style',[button.text() for button in self.window.buttons])
