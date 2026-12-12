@@ -28,7 +28,9 @@ class ReadinessTests(unittest.TestCase):
         self.slot=ModelSlot()
         self.old=Backend('old')
         self.slot.install(ModelProfile('old',CAPS,experimental=False),self.old)
-        self.probe=Probe('p',ModelRequest('hello',()),lambda r:r.text=='expected')
+        snapshot=ContextSession().analyze('Explain sorting')
+        request=ModelRequest('Explain sorting',(),(Memory('sorting','array algorithms','fact','user'),),snapshot)
+        self.probe=Probe('p',request,lambda r:r.text=='expected')
         self.gate=ModelReadiness(self.slot,(self.probe,))
 
     def profile(self,version='new',**kwargs):
@@ -127,3 +129,22 @@ class ReadinessTests(unittest.TestCase):
             self.assertEqual(backend.last.memories[0].value,'array algorithms')
             self.assertEqual(dict(backend.last.preferences)['verbosity'],'detailed')
             self.assertEqual(store.feedback_counts(),(1,0))
+
+    def test_required_capabilities_must_be_exercised(self):
+        gate=ModelReadiness(self.slot,(Probe('plain',ModelRequest('hello',()),lambda r:True),))
+        report=gate.assess(self.profile(experimental=False),Backend('new'))
+        self.assertEqual(report.results[0].status,'passed')
+        self.assertFalse(report.eligible)
+
+    def test_adapter_exception_blocks_activation(self):
+        class Broken:
+            def respond(self,request):
+                raise RuntimeError('failure')
+        report=self.gate.assess(self.profile(experimental=False),Broken())
+        self.assertEqual(report.results[0].status,'error')
+        self.assertFalse(self.gate.activate(report,approved=True))
+
+    def test_incompatible_contract_leaves_active_unchanged(self):
+        with self.assertRaises(ValueError):
+            self.gate.assess(self.profile(contract_major=2,experimental=False),Backend('new'))
+        self.assertEqual(self.slot.profile.version,'old')
