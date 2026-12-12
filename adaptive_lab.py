@@ -8,6 +8,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPlainTextEdit, QPushButton, QInputDialog, QMessageBox)
 from jarvis.core.adaptive_runtime import AdaptiveRuntime
+from jarvis.core.adaptive_behaviour import OPTIONS, SITUATIONS
 from jarvis.core.experimental_model import ExperimentalCodingModel
 from jarvis.core.model_contract import ModelProfile
 
@@ -34,6 +35,7 @@ class AdaptiveLab(QWidget):
         self.runtime=runtime
         self.last_turn=None
         self.worker=None
+        self.shown_suggestions=set()
         self.setWindowTitle('JARVIS — isolated adaptive development lab')
         self.resize(720,600)
         layout=QVBoxLayout(self)
@@ -51,7 +53,8 @@ class AdaptiveLab(QWidget):
             (('Ask',self.ask),('Clear session',self.clear_session),('Report',self.report)),
             (('Remember',self.remember),('Recall',self.recall),('Forget',self.forget)),
             (('Accept reply',lambda:self.feedback(True)),('Reject reply',lambda:self.feedback(False)),('Text statistics',self.stats)),
-            (('System health',self.health),('Create backup',self.backup),('Unresolved actions',self.unresolved))
+            (('System health',self.health),('Create backup',self.backup),('Unresolved actions',self.unresolved)),
+            (('Behaviour settings',self.behaviour_settings),('Behaviour profile',self.behaviour_profile),('Correct style',self.correct_style),('Situation',self.situation))
         ):
             row=QHBoxLayout()
             for label,fn in group:
@@ -89,6 +92,7 @@ class AdaptiveLab(QWidget):
     def on_turn(self,turn):
         self.last_turn=turn if turn.status=='answered' else None
         self.show_output(turn.status+': '+turn.text)
+        self.safe(self.show_suggestions)
 
     def on_finished(self):
         self.worker.deleteLater()
@@ -104,6 +108,7 @@ class AdaptiveLab(QWidget):
 
     def clear_session(self):
         self.runtime.clear_session()
+        self.shown_suggestions.clear()
         self.last_turn=None
         self.input.clear()
         self.output.clear()
@@ -150,6 +155,55 @@ class AdaptiveLab(QWidget):
                 self.runtime.acknowledge_execution(token,confirmed=True)
                 self.show_output('Interruption acknowledged. No action replayed.')
         self.safe(inspect)
+
+    def behaviour_settings(self):
+        if self.runtime.behaviour.enabled:
+            if QMessageBox.question(self,'Disable learning','Disable behaviour learning and delete its current profile, activity records and session history? Existing backups and ordinary memory are unchanged.')==QMessageBox.StandardButton.Yes:
+                self.safe(lambda:self.runtime.configure_behaviour(False))
+                self.shown_suggestions.clear()
+                self.show_output('Behaviour learning disabled.')
+        elif QMessageBox.question(self,'Enable behaviour learning','Store limited activity categories, local hour and explicit communication preferences for up to 30 days; keep up to six exchanges in RAM. No background monitoring. Compatible models receive this context. Enable?')==QMessageBox.StandardButton.Yes:
+            self.safe(lambda:self.runtime.configure_behaviour(True,consent=True))
+            self.show_output('Behaviour learning enabled.')
+
+    def behaviour_profile(self):
+        def show():
+            profile=self.runtime.behaviour_profile()
+            if profile is None:
+                self.show_output('Behaviour learning is disabled.')
+            else:
+                data=asdict(profile)
+                data.pop('history')
+                self.show_output(json.dumps(data,indent=2,ensure_ascii=False))
+        self.safe(show)
+
+    def correct_style(self):
+        if self.last_turn is None:
+            self.show_output('An answered turn is required for style correction.')
+            return
+        if not self.runtime.behaviour.enabled:
+            self.show_output('Enable behaviour learning first.')
+            return
+        name,ok=QInputDialog.getItem(self,'Style feedback','Preference dimension',list(OPTIONS),0,False)
+        if not ok:
+            return
+        value,ok=QInputDialog.getItem(self,'Style feedback','Preferred style',list(OPTIONS[name]),0,False)
+        if ok:
+            self.safe(lambda:self.runtime.correct_style(self.last_turn.id,name,value,confirmed=True))
+            self.show_output('Style-specific feedback recorded if valid.')
+
+    def situation(self):
+        value,ok=QInputDialog.getItem(self,'Situation','Current situation (session only)',list(SITUATIONS),0,False)
+        if ok:
+            self.safe(lambda:self.runtime.set_situation(value))
+
+    def show_suggestions(self):
+        profile=self.runtime.behaviour_profile()
+        if profile is not None:
+            for suggestion in profile.suggestions:
+                if suggestion.activity not in self.shown_suggestions:
+                    self.shown_suggestions.add(suggestion.activity)
+                    self.show_output('Optional suggestion: '+suggestion.activity+' — '+suggestion.reason)
 
     def stats(self):
         text=self.input.toPlainText()
