@@ -9,7 +9,8 @@ from .adaptive_context import ContextSession
 from .adaptive_memory import AdaptiveMemory
 from .adaptive_learning import AdaptiveLearning
 from .adaptive_evaluation import AdaptiveEvaluation
-from .adaptive_execution import ExecutionEngine, Action
+from .adaptive_execution import ExecutionEngine, Action, Review, ExecutionResult
+from .adaptive_stability import RuntimeJournal, Health, database_ok, backup_database
 from .adaptive_planning import Plan, Step
 from .adaptive_tools import text_stats_tool, create_note_tool
 from .model_contract import ModelSlot, ModelProfile
@@ -27,6 +28,9 @@ class AdaptiveRuntime:
         self._test_only=test_only
         self._lock=RLock()
         path=self.root/'adaptive.db'
+        self._db_path=path
+        if path.exists() and not database_ok(path):
+            raise RuntimeError('Existing database failed integrity check; inspect or restore offline')
         self.store=ExperienceStore(path)
         self.memory=AdaptiveMemory(path)
         self.learning=AdaptiveLearning(path)
@@ -43,6 +47,7 @@ class AdaptiveRuntime:
                                learning=self.learning,evaluation=self.evaluation,
                                context=self.context,execution=self.execution)
         self._readiness=None
+        self.journal=RuntimeJournal(path)
 
     def install_test_model(self, profile: ModelProfile, backend):
         with self._lock:
@@ -127,6 +132,41 @@ class AdaptiveRuntime:
             decision=self.core.decide((plan,))
             return self.core.prepare_execution(decision.plan,(Action('task',tool,tuple(args)),))
 
+    def health(self):
+        with self._lock:
+            ok=database_ok(self._db_path)
+            try:
+                unresolved=len(self.journal.unresolved()) if ok else None
+            except Exception:
+                unresolved=None
+            profile=self.slot.profile
+            return Health(ok,unresolved,profile.version if profile else None,
+                          self._test_only,self.core.evaluation_errors)
+
+    def backup(self):
+        with self._lock:
+            return backup_database(self._db_path,self.root/'backups')
+
+    def unresolved_executions(self):
+        with self._lock:
+            return self.journal.unresolved()
+
+    def acknowledge_execution(self,token,*,confirmed=False):
+        with self._lock:
+            return self.journal.acknowledge(token,confirmed=confirmed)
+
     def execute(self,review,*,approved):
         with self._lock:
-            return self.core.execute_review(review,approved=approved)
+            if not isinstance(review,Review) or type(approved) is not bool:
+                raise ValueError('Explicit review and approval required')
+            if not approved:
+                return self.core.execute_review(review,approved=False)
+            if self.journal.unresolved():
+                raise RuntimeError('Inspect unresolved execution before new approved actions')
+            if not self.journal.begin(review.token):
+                return ExecutionResult('invalid_review')
+            # If execution or final persistence is interrupted, leave pending.
+            # Do not retry: side effects may already have occurred.
+            result=self.core.execute_review(review,approved=True)
+            self.journal.finish(review.token,result.status)
+            return result
