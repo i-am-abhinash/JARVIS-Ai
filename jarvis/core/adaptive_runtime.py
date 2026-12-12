@@ -39,7 +39,7 @@ class AdaptiveRuntime:
             self.workspace.mkdir(exist_ok=True)
             tools.append(create_note_tool(self.workspace))
         self.execution=ExecutionEngine(tuple(tools),max_risk=1 if allow_notes else 0)
-        self.core=AdaptiveCore(self.store,self.slot,scope='local',memory=self.memory,
+        self.core=AdaptiveCore(self.store,None,scope='local',memory=self.memory,
                                learning=self.learning,evaluation=self.evaluation,
                                context=self.context,execution=self.execution)
         self._readiness=None
@@ -49,6 +49,7 @@ class AdaptiveRuntime:
             if not self._test_only or not isinstance(profile,ModelProfile) or not profile.experimental:
                 raise PermissionError('Experimental installation requires isolated test mode')
             self.slot.install(profile,backend)
+            self.core.model=self.slot
 
     def configure_readiness(self, probes, *, max_seconds=30.0):
         with self._lock:
@@ -66,7 +67,10 @@ class AdaptiveRuntime:
         with self._lock:
             if self._readiness is None:
                 raise RuntimeError('Configure readiness probes first')
-            return self._readiness.activate(report,approved=approved)
+            activated=self._readiness.activate(report,approved=approved)
+            if activated:
+                self.core.model=self.slot
+            return activated
 
     def ask(self,text):
         with self._lock:
