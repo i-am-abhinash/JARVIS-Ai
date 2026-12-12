@@ -9,6 +9,7 @@ from .adaptive_memory import AdaptiveMemory, Memory
 from .adaptive_context import ContextSession, ContextSnapshot
 from .adaptive_planning import Plan, Decision, choose
 from .adaptive_execution import Action, ExecutionEngine, Review, ExecutionResult
+from .adaptive_learning import AdaptiveLearning
 
 
 @dataclass(frozen=True)
@@ -106,17 +107,27 @@ class AdaptiveCore:
 
     def __init__(self, store: ExperienceStore, model: IntelligenceModel | None = None,
                  *, memory: AdaptiveMemory | None = None, scope: str | None = None,
-                 context: ContextSession | None = None, execution: ExecutionEngine | None = None):
+                 context: ContextSession | None = None, execution: ExecutionEngine | None = None,
+                 learning: AdaptiveLearning | None = None):
         if memory is not None:
             memory._scope(scope)
-        elif scope is not None:
-            raise ValueError("Scope requires memory")
+        if learning is not None:
+            learning._scope(scope)
+        if memory is None and learning is None and scope is not None:
+            raise ValueError("Scope requires memory or learning")
         self.store = store
         self.model = model
         self.memory = memory
         self.scope = scope
         self.context = context
         self.execution = execution
+        self.learning = learning
+
+    def effective_preferences(self) -> tuple[tuple[str, str], ...]:
+        learned = dict(self.learning.preferences(self.scope)) if self.learning is not None else {}
+        # Explicit user settings always take priority over learned defaults.
+        learned.update(self.store.preferences())
+        return tuple(sorted(learned.items()))
 
     def decide(self, proposals: tuple[Plan, ...], *, max_risk=0,
                max_effort=3200) -> Decision | None:
@@ -150,7 +161,7 @@ class AdaptiveCore:
             try:
                 query = (text + " " + snapshot.retrieval_query)[:8192] if snapshot is not None else text
                 memories = self.memory.recall(self.scope, query) if self.memory is not None else ()
-                reply = self.model.respond(ModelRequest(text, self.store.preferences(), memories, snapshot))
+                reply = self.model.respond(ModelRequest(text, self.effective_preferences(), memories, snapshot))
                 if (not isinstance(reply, ModelReply)
                         or not isinstance(reply.text, str) or not reply.text.strip()
                         or not isinstance(reply.model_version, str)
