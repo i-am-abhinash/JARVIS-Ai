@@ -161,6 +161,8 @@ class AdaptiveRuntime:
                 raise ValueError('Explicit review and approval required')
             if not approved:
                 return self.core.execute_review(review,approved=False)
+            if not self.execution.is_pending_review(review):
+                return ExecutionResult('invalid_review')
             if self.journal.unresolved():
                 raise RuntimeError('Inspect unresolved execution before new approved actions')
             if not self.journal.begin(review.token):
