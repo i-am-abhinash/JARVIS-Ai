@@ -114,6 +114,13 @@ class ExecutionEngine:
             self._pending[review.token] = (review, now + self._ttl)
         return review
 
+    def is_pending_review(self, review: Review) -> bool:
+        if not isinstance(review, Review):
+            return False
+        with self._lock:
+            pending = self._pending.get(review.token)
+            return pending is not None and pending[0] == review
+
     def execute(self, review: Review, *, approved: bool) -> ExecutionResult:
         # The approval flag must come from a trusted host after showing the exact review.
         if type(approved) is not bool or not isinstance(review, Review):
