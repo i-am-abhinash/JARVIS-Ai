@@ -4,7 +4,7 @@ from threading import RLock
 from .adaptive_core import ModelRequest, ModelReply
 
 CONTRACT_MAJOR = 1
-CAPABILITIES = frozenset({'structured_coding', 'conversation', 'context', 'memory'})
+CAPABILITIES = frozenset({'structured_coding', 'conversation', 'context', 'memory', 'behaviour'})
 
 
 @dataclass(frozen=True)
@@ -88,7 +88,8 @@ class ModelSlot:
         # Do not forward context or memory unless declared supported.
         filtered = ModelRequest(request.text, request.preferences,
                                 request.memories if 'memory' in profile.capabilities else (),
-                                request.context if 'context' in profile.capabilities else None)
+                                request.context if 'context' in profile.capabilities else None,
+                                request.behaviour if 'behaviour' in profile.capabilities else None)
         reply = backend.respond(filtered)
         if not isinstance(reply, ModelReply) or reply.model_version != profile.version:
             raise ValueError('Backend reply does not match installed version')
