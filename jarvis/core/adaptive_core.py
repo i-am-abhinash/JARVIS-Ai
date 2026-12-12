@@ -142,6 +142,21 @@ class AdaptiveCore:
         return self.evaluation.report(self.scope, limit=limit)
 
     def record_feedback(self, turn_id: str, accepted: bool):
+        if type(accepted) is not bool:
+            raise ValueError("Feedback must be boolean")
+        if self.evaluation is not None and Path(self.store.path).resolve() == self.evaluation.path.resolve():
+            self.evaluation._validate(self.scope, turn_id)
+            # The unified runtime uses one database: update both ledgers atomically.
+            with closing(sqlite3.connect(self.store.path)) as db, db:
+                cur = db.execute("UPDATE evaluation_events SET accepted=? WHERE scope=? AND event_id=? AND kind='response' AND status='answered'",
+                                 (int(accepted), self.scope, turn_id))
+                if cur.rowcount != 1:
+                    raise ValueError("Feedback requires an answered event")
+                cur = db.execute("UPDATE adaptive_turns SET accepted=? WHERE id=? AND status='answered'",
+                                 (int(accepted), turn_id))
+                if cur.rowcount != 1:
+                    raise ValueError("Feedback requires a recorded answered turn")
+            return
         if self.evaluation is not None:
             # Validate scope membership before changing legacy feedback.
             self.evaluation.feedback(self.scope, turn_id, accepted=accepted)
