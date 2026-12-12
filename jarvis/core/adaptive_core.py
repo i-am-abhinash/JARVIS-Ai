@@ -1,0 +1,124 @@
+"""Model-independent, local-first cognitive core (experimental v0.1)."""
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+from uuid import uuid4
+import sqlite3
+from contextlib import closing
+
+
+@dataclass(frozen=True)
+class ModelRequest:
+    text: str
+    preferences: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
+class ModelReply:
+    text: str
+    model_version: str
+
+
+class IntelligenceModel(Protocol):
+    def respond(self, request: ModelRequest) -> ModelReply: ...
+
+
+@dataclass(frozen=True)
+class Turn:
+    id: str
+    status: str
+    text: str
+    model_version: str | None = None
+
+
+class ExperienceStore:
+    """Separate SQLite storage; no raw prompts or model responses persisted."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS adaptive_turns (
+                    id TEXT PRIMARY KEY,
+                    status TEXT NOT NULL,
+                    model_version TEXT,
+                    accepted INTEGER CHECK (accepted IN (0, 1))
+                );
+                CREATE TABLE IF NOT EXISTS adaptive_preferences (
+                    name TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+            """)
+
+    def preferences(self) -> tuple[tuple[str, str], ...]:
+        with closing(sqlite3.connect(self.path)) as db:
+            return tuple(db.execute(
+                "SELECT name, value FROM adaptive_preferences ORDER BY name"
+            ).fetchall())
+
+    def set_preference(self, name: str, value: str) -> None:
+        # Explicit user choices only; do not infer or grant permissions.
+        options = {"verbosity": {"concise", "detailed"},
+                   "tone": {"formal", "casual"}}
+        if value not in options.get(name, set()):
+            raise ValueError("Unsupported preference")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute(
+                "INSERT INTO adaptive_preferences VALUES (?, ?) "
+                "ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+                (name, value),
+            )
+
+    def record(self, turn: Turn) -> None:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT INTO adaptive_turns VALUES (?, ?, ?, NULL)",
+                       (turn.id, turn.status, turn.model_version))
+
+    def feedback(self, turn_id: str, accepted: bool) -> None:
+        if type(accepted) is not bool:
+            raise ValueError("Feedback must be boolean")
+        with closing(sqlite3.connect(self.path)) as db, db:
+            cur = db.execute(
+                "UPDATE adaptive_turns SET accepted=? WHERE id=? AND status='answered'",
+                (int(accepted), turn_id),
+            )
+            if cur.rowcount != 1:
+                raise ValueError("Feedback requires a recorded answered turn")
+
+    def feedback_counts(self) -> tuple[int, int]:
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute(
+                "SELECT COALESCE(SUM(accepted=1),0), "
+                "COALESCE(SUM(accepted=0),0) FROM adaptive_turns"
+            ).fetchone()
+            return tuple(row)
+
+
+class AdaptiveCore:
+    """Pure conversation orchestration: never executes model-generated actions."""
+
+    def __init__(self, store: ExperienceStore, model: IntelligenceModel | None = None):
+        self.store = store
+        self.model = model
+
+    def handle(self, text: str) -> Turn:
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Input must contain text")
+        turn_id = uuid4().hex
+        if self.model is None:
+            turn = Turn(turn_id, "model_unavailable",
+                        "No intelligence model is connected.")
+        else:
+            try:
+                reply = self.model.respond(ModelRequest(text, self.store.preferences()))
+                if (not isinstance(reply, ModelReply)
+                        or not isinstance(reply.text, str) or not reply.text.strip()
+                        or not isinstance(reply.model_version, str)
+                        or not reply.model_version.strip()):
+                    raise ValueError("Invalid model reply")
+                turn = Turn(turn_id, "answered", reply.text, reply.model_version)
+            except Exception:
+                turn = Turn(turn_id, "model_error", "The intelligence model failed.")
+        self.store.record(turn)
+        return turn
