@@ -45,3 +45,12 @@ class PlanningTests(unittest.TestCase):
     def test_no_execution(self):
         step = Step('a','raise RuntimeError("never execute")')
         self.assertEqual(choose((Plan('p','goal',(step,)),)).ordered_steps,(step,))
+
+    def test_core_can_plan_without_model(self):
+        import tempfile
+        from pathlib import Path
+        from jarvis.core.adaptive_core import AdaptiveCore, ExperienceStore
+        with tempfile.TemporaryDirectory() as tmp:
+            core = AdaptiveCore(ExperienceStore(Path(tmp) / 'test.db'))
+            plan = Plan('p','goal',(Step('a','draft'),))
+            self.assertEqual(core.decide((plan,)).plan, plan)
