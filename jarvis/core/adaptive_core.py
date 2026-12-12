@@ -11,6 +11,7 @@ from .adaptive_planning import Plan, Decision, choose
 from .adaptive_execution import Action, ExecutionEngine, Review, ExecutionResult
 from .adaptive_learning import AdaptiveLearning
 from .adaptive_evaluation import AdaptiveEvaluation, Report
+from .adaptive_behaviour import BehaviourEngine, BehaviourContext, style_cue
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,7 @@ class ModelRequest:
     preferences: tuple[tuple[str, str], ...]
     memories: tuple[Memory, ...] = ()
     context: ContextSnapshot | None = None
+    behaviour: BehaviourContext | None = None
 
 
 @dataclass(frozen=True)
@@ -109,7 +111,8 @@ class AdaptiveCore:
     def __init__(self, store: ExperienceStore, model: IntelligenceModel | None = None,
                  *, memory: AdaptiveMemory | None = None, scope: str | None = None,
                  context: ContextSession | None = None, execution: ExecutionEngine | None = None,
-                 learning: AdaptiveLearning | None = None, evaluation: AdaptiveEvaluation | None = None):
+                 learning: AdaptiveLearning | None = None, evaluation: AdaptiveEvaluation | None = None,
+                 behaviour: BehaviourEngine | None = None):
         if memory is not None:
             memory._scope(scope)
         if learning is not None:
@@ -127,6 +130,8 @@ class AdaptiveCore:
         self.learning = learning
         self.evaluation = evaluation
         self.evaluation_errors = 0
+        self.behaviour = behaviour
+        self.behaviour_errors = 0
 
     def _record_evaluation(self, event_id, kind, status, version=None):
         if self.evaluation is not None:
@@ -191,6 +196,12 @@ class AdaptiveCore:
             raise ValueError("Input must contain text")
         turn_id = uuid4().hex
         snapshot = self.context.analyze(text) if self.context is not None else None
+        behaviour = None
+        if self.behaviour is not None:
+            try:
+                behaviour = self.behaviour.snapshot(text, snapshot)
+            except Exception:
+                self.behaviour_errors += 1
         if snapshot is not None and snapshot.needs_clarification:
             message = ("Desktop actions are not enabled in this core." if snapshot.intent == "action_request"
                        else "Please clarify your request or specify a topic.")
@@ -202,7 +213,19 @@ class AdaptiveCore:
             try:
                 query = (text + " " + snapshot.retrieval_query)[:8192] if snapshot is not None else text
                 memories = self.memory.recall(self.scope, query) if self.memory is not None else ()
-                reply = self.model.respond(ModelRequest(text, self.effective_preferences(), memories, snapshot))
+                preferences = dict(self.effective_preferences())
+                if behaviour is not None:
+                    # Recent consented evidence supersedes old learned defaults,
+                    # explicit persistent settings supersede inferred preferences.
+                    preferences.update(behaviour.style)
+                    preferences.update(self.store.preferences())
+                    if behaviour.situation == 'in a hurry':
+                        preferences['verbosity'] = 'concise'
+                    cue = style_cue(text)
+                    if cue:
+                        preferences[cue[0]] = cue[1]
+                reply = self.model.respond(ModelRequest(text, tuple(sorted(preferences.items())),
+                                                        memories, snapshot, behaviour))
                 if (not isinstance(reply, ModelReply)
                         or not isinstance(reply.text, str) or not reply.text.strip()
                         or not isinstance(reply.model_version, str)
@@ -215,4 +238,9 @@ class AdaptiveCore:
         self._record_evaluation(turn.id, 'response', turn.status, turn.model_version)
         if self.context is not None and snapshot is not None and turn.status == "answered":
             self.context.observe(snapshot)
+        if self.behaviour is not None:
+            try:
+                self.behaviour.observe_turn(text, turn, snapshot)
+            except Exception:
+                self.behaviour_errors += 1
         return turn
