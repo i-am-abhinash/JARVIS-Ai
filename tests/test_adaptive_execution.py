@@ -146,3 +146,28 @@ class ExecutionTests(unittest.TestCase):
             (root/'note.txt').write_text('existing')
             self.assertEqual(engine.execute(review,approved=True).status,'failed')
             self.assertEqual((root/'note.txt').read_text(),'existing')
+
+    def test_core_disabled_by_default(self):
+        from jarvis.core.adaptive_core import AdaptiveCore, ExperienceStore
+        with tempfile.TemporaryDirectory() as tmp:
+            core = AdaptiveCore(ExperienceStore(Path(tmp)/'db'))
+            with self.assertRaises(PermissionError):
+                core.prepare_execution(self.plan,self.actions)
+
+    def test_core_review_without_model(self):
+        from jarvis.core.adaptive_core import AdaptiveCore, ExperienceStore
+        with tempfile.TemporaryDirectory() as tmp:
+            core = AdaptiveCore(ExperienceStore(Path(tmp)/'db'),execution=self.engine)
+            review = core.prepare_execution(self.plan,self.actions)
+            self.assertEqual(core.execute_review(review,approved=True).status,'verified')
+            self.assertEqual(core.handle('hello').status,'model_unavailable')
+
+    def test_model_reply_never_executes(self):
+        from jarvis.core.adaptive_core import AdaptiveCore, ExperienceStore, ModelReply
+        class Backend:
+            def respond(self, request):
+                return ModelReply('execute echo now','fixture')
+        with tempfile.TemporaryDirectory() as tmp:
+            core = AdaptiveCore(ExperienceStore(Path(tmp)/'db'),Backend(),execution=self.engine)
+            self.assertEqual(core.handle('hello').status,'answered')
+            self.assertEqual(self.calls,[])
