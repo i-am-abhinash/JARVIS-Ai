@@ -114,3 +114,28 @@ class AdaptiveEvaluation:
         self._validate(scope,'forget')
         with closing(sqlite3.connect(self.path)) as db, db:
             return db.execute('DELETE FROM evaluation_events WHERE scope=?',(scope,)).rowcount
+
+
+@dataclass(frozen=True)
+class Comparison:
+    baseline: Metric
+    candidate: Metric
+    improved: int
+    regressed: int
+
+    @property
+    def delta(self):
+        return self.candidate.rate - self.baseline.rate
+
+
+def compare_verified_cases(baseline, candidate) -> Comparison:
+    """Compare the same externally verified cases, not model self-ratings."""
+    if (not isinstance(baseline, dict) or not isinstance(candidate, dict)
+            or not 1 <= len(baseline) <= 10000 or baseline.keys() != candidate.keys()
+            or any(not isinstance(k, str) or not k.strip() or len(k)>128 for k in baseline)
+            or any(type(v) is not bool for v in (*baseline.values(), *candidate.values()))):
+        raise ValueError('Require matching nonempty sets of verified boolean case outcomes')
+    return Comparison(Metric(len(baseline),sum(baseline.values())),
+                      Metric(len(candidate),sum(candidate.values())),
+                      sum(not baseline[k] and candidate[k] for k in baseline),
+                      sum(baseline[k] and not candidate[k] for k in baseline))
