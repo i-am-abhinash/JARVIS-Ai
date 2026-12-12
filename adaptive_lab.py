@@ -50,7 +50,8 @@ class AdaptiveLab(QWidget):
         for group in (
             (('Ask',self.ask),('Clear session',self.clear_session),('Report',self.report)),
             (('Remember',self.remember),('Recall',self.recall),('Forget',self.forget)),
-            (('Accept reply',lambda:self.feedback(True)),('Reject reply',lambda:self.feedback(False)),('Text statistics',self.stats))
+            (('Accept reply',lambda:self.feedback(True)),('Reject reply',lambda:self.feedback(False)),('Text statistics',self.stats)),
+            (('System health',self.health),('Create backup',self.backup),('Unresolved actions',self.unresolved))
         ):
             row=QHBoxLayout()
             for label,fn in group:
@@ -130,6 +131,25 @@ class AdaptiveLab(QWidget):
 
     def report(self):
         self.safe(lambda:self.show_output(json.dumps(asdict(self.runtime.report()),indent=2)))
+
+    def health(self):
+        self.safe(lambda:self.show_output(json.dumps(asdict(self.runtime.health()),indent=2)))
+
+    def backup(self):
+        if QMessageBox.question(self,'Create local backup','Copy the test database, including remembered values, into the local backup folder?')==QMessageBox.StandardButton.Yes:
+            self.safe(lambda:self.show_output('Backup created: '+str(self.runtime.backup())))
+
+    def unresolved(self):
+        def inspect():
+            tokens=self.runtime.unresolved_executions()
+            if not tokens:
+                self.show_output('No unresolved execution records.')
+                return
+            token,ok=QInputDialog.getItem(self,'Interrupted actions','Select a record to acknowledge after inspecting possible side effects.',list(tokens),0,False)
+            if ok and QMessageBox.question(self,'Acknowledge interruption','Confirm you inspected the possible effects. This does not retry or undo the action.')==QMessageBox.StandardButton.Yes:
+                self.runtime.acknowledge_execution(token,confirmed=True)
+                self.show_output('Interruption acknowledged. No action replayed.')
+        self.safe(inspect)
 
     def stats(self):
         text=self.input.toPlainText()
