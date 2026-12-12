@@ -10,6 +10,7 @@ from .adaptive_context import ContextSession, ContextSnapshot
 from .adaptive_planning import Plan, Decision, choose
 from .adaptive_execution import Action, ExecutionEngine, Review, ExecutionResult
 from .adaptive_learning import AdaptiveLearning
+from .adaptive_evaluation import AdaptiveEvaluation, Report
 
 
 @dataclass(frozen=True)
@@ -108,13 +109,15 @@ class AdaptiveCore:
     def __init__(self, store: ExperienceStore, model: IntelligenceModel | None = None,
                  *, memory: AdaptiveMemory | None = None, scope: str | None = None,
                  context: ContextSession | None = None, execution: ExecutionEngine | None = None,
-                 learning: AdaptiveLearning | None = None):
+                 learning: AdaptiveLearning | None = None, evaluation: AdaptiveEvaluation | None = None):
         if memory is not None:
             memory._scope(scope)
         if learning is not None:
             learning._scope(scope)
-        if memory is None and learning is None and scope is not None:
-            raise ValueError("Scope requires memory or learning")
+        if evaluation is not None:
+            evaluation._validate(scope, "init")
+        if memory is None and learning is None and evaluation is None and scope is not None:
+            raise ValueError("Scope requires memory, learning or evaluation")
         self.store = store
         self.model = model
         self.memory = memory
@@ -122,6 +125,27 @@ class AdaptiveCore:
         self.context = context
         self.execution = execution
         self.learning = learning
+        self.evaluation = evaluation
+        self.evaluation_errors = 0
+
+    def _record_evaluation(self, event_id, kind, status, version=None):
+        if self.evaluation is not None:
+            try:
+                self.evaluation.record(self.scope, event_id, kind, status, version)
+            except Exception:
+                # Telemetry must not disguise an already completed action as a failure.
+                self.evaluation_errors += 1
+
+    def evaluate_performance(self, *, limit=100) -> Report:
+        if self.evaluation is None:
+            raise ValueError('Evaluation is disabled')
+        return self.evaluation.report(self.scope, limit=limit)
+
+    def record_feedback(self, turn_id: str, accepted: bool):
+        if self.evaluation is not None:
+            # Validate scope membership before changing legacy feedback.
+            self.evaluation.feedback(self.scope, turn_id, accepted=accepted)
+        self.store.feedback(turn_id, accepted)
 
     def effective_preferences(self) -> tuple[tuple[str, str], ...]:
         learned = dict(self.learning.preferences(self.scope)) if self.learning is not None else {}
@@ -143,7 +167,9 @@ class AdaptiveCore:
     def execute_review(self, review: Review, *, approved: bool) -> ExecutionResult:
         if self.execution is None:
             raise PermissionError("Execution is disabled")
-        return self.execution.execute(review, approved=approved)
+        result = self.execution.execute(review, approved=approved)
+        self._record_evaluation(uuid4().hex, 'execution', result.status)
+        return result
 
     def handle(self, text: str) -> Turn:
         if not isinstance(text, str) or not text.strip():
@@ -171,6 +197,7 @@ class AdaptiveCore:
             except Exception:
                 turn = Turn(turn_id, "model_error", "The intelligence model failed.")
         self.store.record(turn)
+        self._record_evaluation(turn.id, 'response', turn.status, turn.model_version)
         if self.context is not None and snapshot is not None and turn.status == "answered":
             self.context.observe(snapshot)
         return turn
