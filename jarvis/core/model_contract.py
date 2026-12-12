@@ -36,6 +36,7 @@ class ModelSlot:
             raise ValueError('Invalid experimental policy')
         self._allow_experimental = allow_experimental
         self._active = None
+        self._revision = 0
         self._lock = RLock()
 
     @property
@@ -43,7 +44,12 @@ class ModelSlot:
         with self._lock:
             return self._active[0] if self._active else None
 
-    def install(self, profile: ModelProfile, backend):
+    @property
+    def revision(self):
+        with self._lock:
+            return self._revision
+
+    def _validate_install(self, profile: ModelProfile, backend):
         if not isinstance(profile, ModelProfile):
             raise ValueError('Expected a model profile')
         profile.validate()
@@ -51,8 +57,20 @@ class ModelSlot:
             raise PermissionError('Experimental backend is disabled')
         if not callable(getattr(backend, 'respond', None)):
             raise TypeError('Backend must implement respond')
+    def install(self, profile: ModelProfile, backend):
+        self._validate_install(profile, backend)
         with self._lock:
             self._active = (profile, backend)
+            self._revision += 1
+
+    def install_if_revision(self, profile: ModelProfile, backend, expected_revision: int):
+        self._validate_install(profile, backend)
+        with self._lock:
+            if self._revision != expected_revision:
+                return False
+            self._active = (profile, backend)
+            self._revision += 1
+            return True
 
     def respond(self, request: ModelRequest) -> ModelReply:
         with self._lock:
