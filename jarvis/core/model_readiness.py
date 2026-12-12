@@ -88,7 +88,21 @@ class ModelReadiness:
                 if elapsed>self._max_seconds:
                     status='slow'
                 results.append(ProbeResult(probe.id,status,elapsed))
+            # Every required modality must be exercised by at least one probe.
+            # This verifies coverage of inputs, not adequacy of the verifier.
+            exercised=set()
+            for probe in self._probes:
+                req=probe.request
+                if req.context and req.context.intent=='coding' and req.context.language:
+                    exercised.add('structured_coding')
+                else:
+                    exercised.add('conversation')
+                if req.context is not None:
+                    exercised.add('context')
+                if req.memories:
+                    exercised.add('memory')
             eligible=(not profile.experimental and self._required<=profile.capabilities
+                      and self._required<=exercised
                       and all(r.status=='passed' for r in results))
             report=Readiness(uuid4().hex,profile,tuple(results),eligible)
             self._pending=(report,backend,active_revision)
