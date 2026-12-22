@@ -1013,3 +1013,7 @@ adapt** rather than simply generate text.
 ⭐ Explore the repository and follow the evolution of the assistant.
 
 </div>
+
+## Native voice reliability checks
+
+Update both checkouts together. The native assistant now requires arithmetic.py. The microphone rejects broadband noise during enrollment and matching. A damaged or oversized voice profile raises a recovery message. Synthetic tone and noise checks do not measure accuracy on human speech. Run python -m unittest discover -s tests -p "test_phrase_voice.py" for these checks.

@@ -23,3 +23,31 @@ class PhraseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):
                 PhraseBank(folder).teach("x", np.zeros(RATE))
+
+    def test_broadband_noise(self):
+        rng = np.random.default_rng(1)
+        with tempfile.TemporaryDirectory() as tmp:
+            b = PhraseBank(tmp)
+            b.teach("one", tone(400))
+            original = b.path.read_bytes()
+            for _ in range(9):
+                audio = np.pad(rng.normal(0, 0.1, 12000), (5000, 5000))
+                with self.assertRaises(ValueError):
+                    b.teach("two", audio)
+                with self.assertRaises(ValueError):
+                    b.recognize(audio)
+            self.assertEqual(original, b.path.read_bytes())
+            for factor in (0.002, 0.005, 0.01):
+                sample = tone(400, 0.53)
+                self.assertEqual(
+                    b.recognize(sample + rng.normal(0, factor, len(sample))), "one"
+                )
+
+    def test_corrupt_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            b = PhraseBank(tmp)
+            for invalid in ("{", "null", '{"a":[]}', '{"bad":[[[0]]]}'):
+                b.path.write_text(invalid)
+                with self.assertRaises(ValueError):
+                    b.recognize(tone(400))
+                self.assertEqual(b.path.read_text(), invalid)

@@ -9,6 +9,7 @@ def load_assistant():
     sibling = Path(__file__).resolve().parents[3] / "model" / "general_assistant"
     folder = Path(os.environ.get("JARVIS_NATIVE_DIR", sibling)).resolve()
     for name in (
+        "arithmetic.py",
         "companion.py",
         "native.py",
         "native.json",
@@ -21,7 +22,7 @@ def load_assistant():
             )
     sys.path.insert(0, str(folder))
     try:
-        for name in ("companion", "native", "preferences", "intent"):
+        for name in ("arithmetic", "companion", "native", "preferences", "intent"):
             if (
                 name in sys.modules
                 and Path(sys.modules[name].__file__).resolve().parent != folder
@@ -31,7 +32,12 @@ def load_assistant():
                 )
         import companion
 
-        companion.native.model()
+        try:
+            companion.native.model()
+        except (TypeError, KeyError, ValueError, OverflowError) as exc:
+            raise ValueError(
+                "Invalid native.json. Restore it from the matching model checkout."
+            ) from exc
         return companion.Assistant()
     finally:
         sys.path.remove(str(folder))
