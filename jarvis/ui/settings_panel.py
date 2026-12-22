@@ -21,17 +21,12 @@ class SettingsPanel(QDialog):
         self.startup_checkbox.setChecked(StartupRegistry.is_enabled())
         layout.addWidget(self.startup_checkbox)
         
-        self.voice_checkbox = QCheckBox("Enable Voice Interaction (Push-to-Talk via Right Ctrl)")
-        self.voice_checkbox.setChecked(self.prefs.get("voice_enabled", "false").lower() == "true")
-        layout.addWidget(self.voice_checkbox)
-        
         save_btn = QPushButton("Save")
         save_btn.clicked.connect(self.save_settings)
         layout.addWidget(save_btn)
         
     def save_settings(self):
         self.prefs.set("privacy_mode", str(self.privacy_checkbox.isChecked()).lower())
-        self.prefs.set("voice_enabled", str(self.voice_checkbox.isChecked()).lower())
         
         if self.startup_checkbox.isChecked():
             StartupRegistry.enable_startup()

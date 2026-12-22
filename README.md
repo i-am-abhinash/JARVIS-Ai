@@ -1,5 +1,15 @@
 # JARVIS AI
 
+## Native desktop setup
+
+The default main.py uses the separately maintained native language model. Place the matching model repository beside this checkout as model/general_assistant, or set JARVIS_NATIVE_DIR to the absolute path of that trusted general_assistant directory. It must include companion.py, native.py and native.json. Access to the private model package is required. Install requirements.txt and run python main.py on Windows. No API key or external model server is needed. Missing model files stop startup with a setup message.
+
+This experimental English text build supports short chat, narrow story and letter generation, typed notes, Word export and selected desktop commands. Try “Write a story about a lost violin”, then “Save as Word”. The assistant keeps recent turns in RAM and explicit preferences in a local profile. Search opens the browser. Microphone input and speech playback are disabled. Tests and modules for previous providers remain as historical code and may need their former dependencies.
+
+## Historical project overview
+
+The descriptions of external providers, voice and setup below refer to the previous build and do not apply to the native entry point.
+
 <p align="center">
   <img src="./docs/readme-hero.svg" width="100%" alt="JARVIS AI — Adaptive personal desktop AI assistant" />
 </p>
