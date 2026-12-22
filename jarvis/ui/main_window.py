@@ -44,6 +44,8 @@ class MainWindow(QMainWindow):
         input_layout.addWidget(self.send_btn)
 
         layout.addLayout(input_layout)
+        from jarvis.ui.phrase_controls import install
+        install(self, layout)
         self.setCentralWidget(central_widget)
 
     def handle_voice_input(self, text: str):

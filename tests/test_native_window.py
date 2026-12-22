@@ -40,3 +40,40 @@ class WindowFlow(unittest.TestCase):
             send("How are you?")
             self.assertIn("Jarvis", w.chat_display.toPlainText())
             w.deleteLater()
+
+    def test_voice_preview(self):
+        from PyQt6.QtWidgets import QPushButton
+        from PyQt6.QtTest import QTest
+        from types import SimpleNamespace
+        import sys
+        import numpy as np
+
+        app = QApplication.instance() or QApplication([])
+        audio = np.pad(
+            0.2 * np.sin(2 * np.pi * 500 * np.arange(12000) / 16000), (5000, 5000)
+        )
+        fake = SimpleNamespace(rec=lambda *a, **k: audio)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(
+            sys.modules, sounddevice=fake
+        ):
+            assistant = load_assistant()
+            assistant.root = Path(tmp)
+            actions = []
+            assistant.open = actions.append
+            w = MainWindow(assistant)
+            buttons = {b.text(): b for b in w.findChildren(QPushButton)}
+
+            def record(button):
+                buttons[button].click()
+                self.assertTrue(w.capture.wait(5000))
+                QTest.qWait(30)
+
+            w.input_field.setText("Open Calculator")
+            record("Teach phrase")
+            w.input_field.clear()
+            record("Listen · 3s")
+            self.assertEqual(w.input_field.text(), "Open Calculator")
+            self.assertEqual(actions, [])
+            w.send_btn.click()
+            self.assertEqual(actions, ["calculator"])
+            w.deleteLater()

@@ -96,6 +96,9 @@ def main():
         settings.exec()
         
     def on_quit():
+        capture = getattr(main_win, "capture", None)
+        if capture and capture.isRunning():
+            capture.wait()
         tray.stop()
         hotkey_mgr.stop()
         mini_hotkey_mgr.stop()

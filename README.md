@@ -4,7 +4,17 @@
 
 The default main.py uses the separately maintained native language model. Place the matching model repository beside this checkout as model/general_assistant, or set JARVIS_NATIVE_DIR to the absolute path of that trusted general_assistant directory. It must include companion.py, native.py and native.json. Access to the private model package is required. Install requirements.txt and run python main.py on Windows. No API key or external model server is needed. Missing model files stop startup with a setup message.
 
-This experimental English text build supports short chat, narrow story and letter generation, typed notes, Word export and selected desktop commands. Try “Write a story about a lost violin”, then “Save as Word”. The assistant keeps recent turns in RAM and explicit preferences in a local profile. Search opens the browser. Microphone input and speech playback are disabled. Tests and modules for previous providers remain as historical code and may need their former dependencies.
+This experimental English text build supports short chat, narrow story and letter generation, typed notes, Word export and selected desktop commands. Try “Write a story about a lost violin”, then “Save as Word”. The assistant keeps recent turns in RAM and explicit preferences in a local profile. Search opens the browser. Speech playback and open-ended speech transcription are disabled. Tests and modules for previous providers remain as historical code and may need their former dependencies.
+
+### Windows quick start
+
+Use Python 3.12 and run START_NATIVE.bat from the JARVIS-Ai checkout. The launcher creates a dedicated environment and installs dependencies on first run or when requirements change. Initial setup needs internet access. Use an up-to-date sibling model checkout.
+
+### Teach a voice shortcut
+
+Type a phrase such as “Open Calculator”. Click Teach phrase, pause briefly, and speak it within three seconds. Repeat for up to three samples, then clear the text field. Click Listen and repeat the phrase. Check the proposed text before pressing Send. Silence or ambiguous matches can be rejected. Misrecognition is possible. Any short phrase can stand for a longer typed message up to 160 characters.
+
+The matcher compares spectral features using dynamic time warping. Only enrolled phrases are recognized. It stores up to 20 phrase labels and their derived voice features in plain JSON under Documents/Jarvis Drafts/voice-phrases.json. No raw audio is saved. Forget voice deletes the file after confirmation. Synthetic audio tests cover the matching logic and review step. Real microphone recognition has not been measured.
 
 ## Historical project overview
 
